@@ -1,0 +1,2200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Nicole's Cards">
+<meta name="theme-color" content="#FBF7EE">
+<title>Nicole's Cards</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tenor+Sans&display=swap" rel="stylesheet">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+
+<style>
+/* ========================================
+   TOKENS — colour, typography, motion, spacing
+   ======================================== */
+:root {
+  /* Colour */
+  --cream: #FBF7EE;
+  --cream-soft: #FDF9F1;
+  --cream-warm: #F5EFE0;
+  --gold: #C9A961;
+  --gold-deep: #A8893E;
+  --gold-light: #F4DE9E;
+  --gold-shadow: #8E6F2E;
+  --navy: #1B2942;
+  --navy-deep: #0E1828;
+  --forest: #2D4A3E;
+  --charcoal: #1F2128;
+  --charcoal-soft: #2A2D36;
+  --grey-soft: #7A7367;
+  --grey-line: rgba(201, 169, 97, 0.20);
+
+  /* Type stacks */
+  --font-display: 'Tenor Sans', Georgia, serif;
+  --font-italic: Georgia, 'Times New Roman', serif;
+  --font-system: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+
+  /* Motion — Apple's signature easing */
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --duration-fast: 220ms;
+  --duration-med: 380ms;
+  --duration-slow: 560ms;
+
+  /* Shadow ladders */
+  --shadow-card: 0 1px 2px rgba(0,0,0,0.06), 0 4px 12px rgba(0,0,0,0.08), 0 18px 40px rgba(0,0,0,0.10);
+  --shadow-card-lifted: 0 2px 4px rgba(0,0,0,0.08), 0 12px 24px rgba(0,0,0,0.12), 0 32px 60px rgba(0,0,0,0.16);
+  --shadow-sheet: 0 -8px 24px rgba(0,0,0,0.10), 0 -2px 6px rgba(0,0,0,0.06);
+}
+
+/* ========================================
+   RESET & BASE
+   ======================================== */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: var(--font-system);
+  background: var(--cream);
+  color: var(--charcoal);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+}
+
+input, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* ========================================
+   APP SHELL
+   ======================================== */
+.app {
+  position: fixed;
+  inset: 0;
+  background: var(--cream);
+  overflow: hidden;
+}
+
+/* ========================================
+   VIEW SYSTEM
+   Each view is full-screen. Active view shown, others hidden.
+   Spring physics on transitions.
+   ======================================== */
+.view {
+  position: absolute;
+  inset: 0;
+  /* Transparent so the body's textured cream paper shows through every view */
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateZ(0);
+  transition: opacity var(--duration-med) var(--ease-out);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow: hidden;
+}
+
+.view.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Sheet views — slide up from bottom */
+.view-sheet {
+  background: transparent;
+  pointer-events: none;
+}
+
+.view-sheet.active {
+  pointer-events: auto;
+}
+
+.view-sheet .sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 22, 30, 0.32);
+  opacity: 0;
+  transition: opacity var(--duration-med) var(--ease-out);
+  backdrop-filter: blur(8px) saturate(120%);
+  -webkit-backdrop-filter: blur(8px) saturate(120%);
+}
+
+.view-sheet.active .sheet-backdrop {
+  opacity: 1;
+}
+
+.view-sheet .sheet-body {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--cream-soft);
+  border-radius: 28px 28px 0 0;
+  box-shadow: var(--shadow-sheet);
+  padding: 12px 24px max(28px, env(safe-area-inset-bottom));
+  transform: translateY(100%);
+  transition: transform var(--duration-slow) var(--ease-spring);
+}
+
+.view-sheet.active .sheet-body {
+  transform: translateY(0);
+}
+
+.sheet-handle {
+  width: 38px;
+  height: 4px;
+  background: rgba(122, 115, 103, 0.4);
+  border-radius: 2px;
+  margin: 0 auto 16px;
+}
+
+/* ========================================
+   ICON SYSTEM — custom SVG, 1.5pt stroke, rounded
+   ======================================== */
+.icon {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  flex-shrink: 0;
+}
+
+.icon-sm { width: 20px; height: 20px; }
+.icon-lg { width: 28px; height: 28px; }
+
+/* ========================================
+   HOME VIEW — card selector grid
+   ======================================== */
+.home {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0 20px;
+}
+
+.home-header {
+  padding: 24px 0 18px;
+  text-align: center;
+}
+
+.home-eyebrow {
+  font-family: var(--font-display);
+  font-size: 11px;
+  color: var(--gold-deep);
+  letter-spacing: 3.5px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.home-title {
+  font-family: var(--font-display);
+  font-size: 26px;
+  color: var(--charcoal);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  font-weight: 400;
+  margin-bottom: 6px;
+}
+
+.home-sub {
+  font-family: var(--font-italic);
+  font-style: italic;
+  font-size: 13px;
+  color: var(--grey-soft);
+  line-height: 1.4;
+}
+
+.home-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 8px 0 24px;
+  align-content: center;
+}
+
+/* Home card tile */
+.home-card {
+  position: relative;
+  aspect-ratio: 1.6 / 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-card);
+  transition: transform var(--duration-fast) var(--ease-spring),
+              box-shadow var(--duration-fast) var(--ease-spring);
+  will-change: transform;
+}
+
+.home-card:active {
+  transform: scale(0.97);
+  box-shadow: var(--shadow-card-lifted);
+}
+
+.home-card-nl {
+  background-image: url('./assets/nl-front.png');
+}
+
+.home-card-la {
+  background-image: url('./assets/la-front.png');
+}
+
+/* Real card-face images fill the flippable card */
+.cv-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.home-card-label {
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: white;
+  letter-spacing: 3.5px;
+  text-transform: uppercase;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.45);
+  padding: 0 12px;
+  line-height: 1.4;
+}
+
+.home-card.placeholder {
+  background: rgba(201, 169, 97, 0.06);
+  border: 1px dashed rgba(201, 169, 97, 0.40);
+  box-shadow: none;
+}
+
+.home-card.placeholder .home-card-label {
+  color: var(--gold-deep);
+  text-shadow: none;
+  font-family: var(--font-italic);
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: 0.5px;
+  font-size: 12px;
+}
+
+.home-footer {
+  text-align: center;
+  padding: 0 0 20px;
+}
+
+.home-foot-quote {
+  font-family: var(--font-italic);
+  font-style: italic;
+  font-size: 12px;
+  background: linear-gradient(135deg, #A8893E 0%, #C9A961 50%, #8E6F2E 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  line-height: 1.5;
+  max-width: 280px;
+  margin: 0 auto;
+}
+
+/* ========================================
+   CARD DETAIL VIEW
+   ======================================== */
+.card-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0 20px;
+}
+
+.cv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 8px;
+}
+
+.cv-back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  color: var(--gold-deep);
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  padding: 8px 0;
+  transition: opacity var(--duration-fast);
+}
+
+.cv-back:active { opacity: 0.55; }
+
+.cv-card-name {
+  font-family: var(--font-display);
+  font-size: 11px;
+  color: var(--charcoal);
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+}
+
+/* The actual card — 3D flippable container */
+.cv-card-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1600px;
+  padding: 12px 0;
+}
+
+.cv-card {
+  /* Card grows to fill available space — limited by either viewport width
+     OR available height × aspect ratio, whichever is smaller. Fully fills
+     mobile screens, scales beautifully on tablet/desktop. */
+  width: min(100%, 700px, calc(72vh * 1.6));
+  aspect-ratio: 1.6 / 1;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform var(--duration-slow) var(--ease-spring);
+  cursor: pointer;
+}
+
+.cv-card.flipped {
+  transform: rotateY(180deg);
+}
+
+.cv-card-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: var(--shadow-card-lifted);
+}
+
+.cv-card-back {
+  transform: rotateY(180deg);
+}
+
+/* Card FRONT styling — mirrors print design */
+.cv-front-nl {
+  background: url('./assets/canopy.png') center/cover, var(--forest);
+}
+
+.cv-front-la {
+  background: url('./assets/water.png') center/cover, var(--navy-deep);
+}
+
+.cv-front-nl::before,
+.cv-front-la::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg,
+    rgba(14, 22, 30, 0.20) 0%,
+    rgba(14, 22, 30, 0.08) 40%,
+    rgba(14, 22, 30, 0.30) 100%);
+}
+
+.cv-front-glass {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 78%;
+  background: rgba(14, 22, 30, 0.52);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  padding: 16px 22px 20px;
+  text-align: center;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 26px rgba(0, 0, 0, 0.30);
+}
+
+.cv-front-la .cv-front-glass {
+  background: rgba(14, 24, 40, 0.62);
+  padding: 8px 22px 18px;
+}
+
+.cv-glass-logo {
+  display: block;
+  margin: 0 auto;
+  height: 64px;
+  width: auto;
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4));
+}
+
+.cv-front-la .cv-glass-logo {
+  height: 96px;
+  margin-bottom: -4px;
+}
+
+.cv-glass-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: white;
+  letter-spacing: 4.5px;
+  text-transform: uppercase;
+  margin-top: 6px;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.4);
+}
+
+.cv-glass-divider {
+  width: 42px;
+  height: 1px;
+  margin: 10px auto;
+  background: linear-gradient(90deg, transparent, #F4DE9E, transparent);
+  opacity: 0.85;
+}
+
+.cv-glass-role {
+  font-family: var(--font-display);
+  font-size: 8.5px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, #F4DE9E 0%, #E5C988 50%, #C9A961 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.18);
+}
+
+/* Card BACK styling */
+.cv-card-back {
+  background: var(--cream);
+  padding: 20px 22px 16px;
+}
+
+.cv-card-back::before {
+  content: '';
+  position: absolute;
+  top: 12px; left: 12px; right: 12px; bottom: 12px;
+  border: 1px solid rgba(201, 169, 97, 0.20);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.cv-back-inner {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.cv-back-la-top {
+  font-family: var(--font-display);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, #A8893E 0%, #C9A961 50%, #8E6F2E 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.cv-back-logo-large {
+  display: block;
+  margin: 0 auto 8px;
+  height: 60px;
+  width: auto;
+}
+
+.cv-front-la .cv-glass-logo,
+.cv-back-logo-large {
+  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.15));
+}
+
+.cv-back-name {
+  font-family: var(--font-display);
+  font-size: 13px;
+  color: var(--charcoal);
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.cv-back-oneliner {
+  font-family: var(--font-italic);
+  font-style: italic;
+  font-size: 10px;
+  background: linear-gradient(135deg, #A8893E, #C9A961 50%, #8E6F2E);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 12px;
+}
+
+.cv-back-quote {
+  position: absolute;
+  bottom: 14px;
+  left: 24px;
+  right: 24px;
+  text-align: center;
+  font-family: var(--font-italic);
+  font-style: italic;
+  font-size: 9.5px;
+  line-height: 1.45;
+  background: linear-gradient(135deg, #A8893E, #C9A961 50%, #8E6F2E);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  padding-top: 8px;
+}
+
+.cv-back-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cv-back-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-system);
+  font-size: 10px;
+  color: var(--charcoal);
+}
+
+.cv-back-row .icon {
+  width: 11px;
+  height: 11px;
+  color: var(--gold-deep);
+}
+
+/* Card hint and actions */
+.cv-flip-hint {
+  text-align: center;
+  font-family: var(--font-italic);
+  font-style: italic;
+  font-size: 11px;
+  color: var(--grey-soft);
+  padding: 8px 0 4px;
+  transition: opacity var(--duration-fast);
+}
+
+.cv-actions {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0 22px;
+}
+
+.cv-btn {
+  flex: 1;
+  padding: 16px 12px;
+  border-radius: 14px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform var(--duration-fast) var(--ease-spring),
+              background var(--duration-fast),
+              box-shadow var(--duration-fast);
+}
+
+.cv-btn:active {
+  transform: scale(0.97);
+}
+
+.cv-btn-primary {
+  background: var(--charcoal);
+  color: var(--gold-light);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.18), 0 8px 18px rgba(0,0,0,0.12);
+}
+
+.cv-btn-primary:active {
+  background: var(--charcoal-soft);
+}
+
+.cv-btn-secondary {
+  background: var(--cream-soft);
+  color: var(--gold-deep);
+  border: 1px solid var(--gold);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+}
+
+/* ========================================
+   SHARE QR SHEET
+   ======================================== */
+.share-sheet-content {
+  padding: 4px 0 8px;
+}
+
+.share-eyebrow {
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: var(--gold-deep);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  text-align: center;
+  margin-bottom: 6px;
+}
+
+.share-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: var(--charcoal);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  text-align: center;
+  margin-bottom: 10px;
+  font-weight: 400;
+}
+
+.share-helper {
+  font-family: var(--font-italic);
+  font-style: italic;
+  font-size: 13.5px;
+  color: var(--grey-soft);
+  text-align: center;
+  line-height: 1.5;
+  max-width: 280px;
+  margin: 0 auto 22px;
+}
+
+.qr-frame {
+  width: 240px;
+  height: 240px;
+  margin: 0 auto;
+  background: white;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gold);
+  box-shadow: 0 4px 18px rgba(0,0,0,0.10), 0 18px 40px rgba(0,0,0,0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.qr-frame::before,
+.qr-frame::after {
+  content: '';
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--gold);
+}
+
+.qr-frame::before {
+  top: -2px; left: -2px;
+  border-right: none;
+  border-bottom: none;
+  border-top-left-radius: 14px;
+}
+
+.qr-frame::after {
+  bottom: -2px; right: -2px;
+  border-left: none;
+  border-top: none;
+  border-bottom-right-radius: 14px;
+}
+
+#qr-canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+#qr-canvas img,
+#qr-canvas canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+.share-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.share-btn {
+  padding: 14px;
+  border-radius: 12px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform var(--duration-fast) var(--ease-spring),
+              background var(--duration-fast);
+}
+
+.share-btn:active { transform: scale(0.97); }
+
+.share-btn-primary {
+  background: var(--charcoal);
+  color: var(--gold-light);
+}
+
+.share-btn-primary:active { background: var(--charcoal-soft); }
+
+.share-btn-secondary {
+  background: var(--cream-warm);
+  color: var(--gold-deep);
+}
+
+/* ========================================
+   CAPTURE SHEET
+   ======================================== */
+.capture-eyebrow {
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: var(--gold-deep);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  text-align: center;
+  margin-bottom: 6px;
+}
+
+.capture-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: var(--charcoal);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  text-align: center;
+  margin-bottom: 6px;
+  font-weight: 400;
+}
+
+.capture-helper {
+  font-family: var(--font-italic);
+  font-style: italic;
+  font-size: 13px;
+  color: var(--grey-soft);
+  text-align: center;
+  line-height: 1.5;
+  margin-bottom: 22px;
+}
+
+.capture-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.capture-opt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 16px;
+  background: white;
+  border-radius: 14px;
+  border: 1px solid var(--grey-line);
+  transition: transform var(--duration-fast) var(--ease-spring),
+              border-color var(--duration-fast);
+  text-align: left;
+}
+
+.capture-opt:active {
+  transform: scale(0.98);
+  border-color: var(--gold);
+}
+
+.capture-opt[disabled] {
+  opacity: 0.55;
+  background: var(--cream);
+}
+
+.capture-opt-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #F4DE9E, #C9A961 50%, #A8893E);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: white;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 2px 4px rgba(168, 137, 62, 0.25);
+}
+
+.capture-opt[disabled] .capture-opt-icon {
+  background: var(--grey-line);
+  box-shadow: none;
+  color: var(--grey-soft);
+}
+
+.capture-opt-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.capture-opt-title {
+  font-family: var(--font-display);
+  font-size: 12px;
+  color: var(--charcoal);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.capture-opt-desc {
+  font-family: var(--font-italic);
+  font-style: italic;
+  font-size: 12px;
+  color: var(--grey-soft);
+  line-height: 1.4;
+}
+
+.capture-opt-tag {
+  font-family: var(--font-display);
+  font-size: 8.5px;
+  color: var(--grey-soft);
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+}
+
+/* ========================================
+   MANUAL ENTRY FORM
+   ======================================== */
+.manual-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0 20px;
+  overflow-y: auto;
+}
+
+.manual-top {
+  padding: 12px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.manual-cancel {
+  font-family: var(--font-display);
+  font-size: 11px;
+  color: var(--gold-deep);
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  padding: 8px 0;
+}
+
+.manual-cancel:active { opacity: 0.55; }
+
+.manual-header {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.manual-eyebrow {
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: var(--gold-deep);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.manual-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: var(--charcoal);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  font-weight: 400;
+}
+
+.manual-form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 24px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-family: var(--font-display);
+  font-size: 9px;
+  color: var(--gold-deep);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 0 4px;
+}
+
+.field-input {
+  background: white;
+  border: 1px solid var(--grey-line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  font-family: var(--font-system);
+  font-size: 16px;
+  color: var(--charcoal);
+  outline: none;
+  transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
+}
+
+.field-input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 4px rgba(201, 169, 97, 0.12);
+}
+
+.field-input::placeholder {
+  color: rgba(122, 115, 103, 0.6);
+}
+
+.field-help {
+  font-family: var(--font-italic);
+  font-style: italic;
+  font-size: 11.5px;
+  color: var(--grey-soft);
+  padding: 2px 4px 0;
+}
+
+.manual-save {
+  background: var(--charcoal);
+  color: var(--gold-light);
+  padding: 18px;
+  border-radius: 14px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-top: 6px;
+  transition: transform var(--duration-fast) var(--ease-spring), background var(--duration-fast);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.18), 0 8px 18px rgba(0,0,0,0.12);
+}
+
+.manual-save:active {
+  transform: scale(0.97);
+  background: var(--charcoal-soft);
+}
+
+.manual-save[disabled] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* ========================================
+   SCAN VIEW (stubbed for now)
+   ======================================== */
+.scan-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--charcoal);
+  color: white;
+}
+
+.scan-top {
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.scan-cancel {
+  font-family: var(--font-display);
+  font-size: 11px;
+  color: var(--gold-light);
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  padding: 8px 0;
+}
+
+.scan-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
+  gap: 24px;
+}
+
+.scan-viewfinder {
+  width: 240px;
+  height: 240px;
+  border-radius: 18px;
+  position: relative;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(244, 222, 158, 0.20);
+}
+
+.scan-viewfinder::before,
+.scan-viewfinder::after,
+.scan-viewfinder > span {
+  content: '';
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--gold-light);
+}
+
+.scan-viewfinder::before { top: -2px; left: -2px; border-right: none; border-bottom: none; border-top-left-radius: 18px; }
+.scan-viewfinder::after { bottom: -2px; right: -2px; border-left: none; border-top: none; border-bottom-right-radius: 18px; }
+.scan-viewfinder span.c1 { top: -2px; right: -2px; border-left: none; border-bottom: none; border-top-right-radius: 18px; }
+.scan-viewfinder span.c2 { bottom: -2px; left: -2px; border-right: none; border-top: none; border-bottom-left-radius: 18px; }
+
+.scan-helper {
+  font-family: var(--font-italic);
+  font-style: italic;
+  font-size: 14px;
+  color: rgba(255,255,255,0.7);
+  text-align: center;
+  line-height: 1.5;
+  max-width: 280px;
+}
+
+.scan-coming {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--gold-light);
+  padding: 8px 14px;
+  border: 1px solid var(--gold);
+  border-radius: 20px;
+  background: rgba(201, 169, 97, 0.10);
+}
+
+/* ========================================
+   TOAST — confirmation flashes
+   ======================================== */
+.toast {
+  position: fixed;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%) translateY(40px);
+  background: var(--charcoal);
+  color: var(--gold-light);
+  padding: 14px 22px;
+  border-radius: 14px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--duration-med) var(--ease-spring),
+              opacity var(--duration-med) var(--ease-out);
+  z-index: 1000;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ========================================
+   UTILITY
+   ======================================== */
+.hidden { display: none !important; }
+
+/* ========================================
+   v3 OVERRIDES — dimensional cream + glassmorphic home panel
+   Picks up the Finance Portal aesthetic — translucent cream
+   surface floating on a warm-light backdrop, not flat matte.
+   ======================================== */
+body {
+  /* Brand-cream paper texture base + soft ambient light pools layered on top */
+  background:
+    radial-gradient(ellipse at 18% 6%, rgba(244, 222, 158, 0.20), transparent 55%),
+    radial-gradient(ellipse at 82% 96%, rgba(201, 169, 97, 0.16), transparent 55%),
+    url('./assets/cream-texture.png');
+  background-size: auto, auto, 600px 600px;
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-attachment: fixed, fixed, fixed;
+}
+
+.app {
+  background: transparent;
+}
+
+#view-home {
+  background: transparent;
+}
+
+#view-home .home {
+  /* Glass panel removed — cards now float directly on the textured cream paper.
+     The paper IS the surface, not something hidden behind a panel. */
+  margin: 0;
+  padding: 0 20px;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  height: 100%;
+  position: relative;
+}
+
+/* Cards get a slightly more pronounced shadow so they feel like
+   tactile objects lifting off the paper surface */
+#view-home .home-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 6px 16px rgba(0, 0, 0, 0.10),
+    0 18px 48px rgba(0, 0, 0, 0.14);
+}
+
+#view-home .home-card:active {
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.10),
+    0 10px 24px rgba(0, 0, 0, 0.14),
+    0 24px 60px rgba(0, 0, 0, 0.18);
+}
+
+/* Make sure children sit above the highlight layer */
+#view-home .home > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ========================================
+   AMBIENT MOTES — soft drifting light through the glass
+   These sit behind the glassmorphic home panel and get
+   gently blurred by its backdrop-filter, adding atmosphere
+   without competing with the card photography.
+   ======================================== */
+.ambient-motes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.mote {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle,
+    rgba(244, 222, 158, 0.55) 0%,
+    rgba(244, 222, 158, 0.25) 40%,
+    transparent 75%);
+  filter: blur(2px);
+  will-change: transform, opacity;
+}
+
+/* 10 motes — varied sizes, positions, drift paths, durations */
+.mote-1  { width: 12px; height: 12px; top: 12%; left:  8%; animation: drift-a 32s ease-in-out infinite;        opacity: 0.7; }
+.mote-2  { width:  6px; height:  6px; top: 28%; left: 78%; animation: drift-b 26s ease-in-out infinite -4s;    opacity: 0.6; }
+.mote-3  { width: 16px; height: 16px; top: 58%; left: 18%; animation: drift-c 38s ease-in-out infinite -12s;   opacity: 0.55; }
+.mote-4  { width:  8px; height:  8px; top: 72%; left: 65%; animation: drift-a 30s ease-in-out infinite -8s;    opacity: 0.7; }
+.mote-5  { width:  4px; height:  4px; top: 18%; left: 52%; animation: drift-b 22s ease-in-out infinite -16s;   opacity: 0.8; }
+.mote-6  { width: 14px; height: 14px; top: 85%; left: 32%; animation: drift-c 34s ease-in-out infinite -20s;   opacity: 0.5; }
+.mote-7  { width:  5px; height:  5px; top: 42%; left: 88%; animation: drift-a 28s ease-in-out infinite -10s;   opacity: 0.65; }
+.mote-8  { width: 10px; height: 10px; top: 65%; left: 48%; animation: drift-b 36s ease-in-out infinite -6s;    opacity: 0.55; }
+.mote-9  { width:  7px; height:  7px; top:  8%; left: 70%; animation: drift-c 30s ease-in-out infinite -14s;   opacity: 0.7; }
+.mote-10 { width: 18px; height: 18px; top: 48%; left:  4%; animation: drift-a 40s ease-in-out infinite -22s;   opacity: 0.45; }
+
+@keyframes drift-a {
+  0%, 100% { transform: translate(0, 0) scale(1);     opacity: 0.5; }
+  50%      { transform: translate(50px, -70px) scale(1.25); opacity: 0.85; }
+}
+
+@keyframes drift-b {
+  0%, 100% { transform: translate(0, 0) scale(1);      opacity: 0.4; }
+  50%      { transform: translate(-40px, -90px) scale(1.15); opacity: 0.75; }
+}
+
+@keyframes drift-c {
+  0%, 100% { transform: translate(0, 0) scale(0.95);   opacity: 0.45; }
+  50%      { transform: translate(60px, -50px) scale(1.3); opacity: 0.7; }
+}
+
+/* Respect users who don't want motion */
+@media (prefers-reduced-motion: reduce) {
+  .mote { animation: none !important; opacity: 0.5; }
+}
+
+/* ========================================
+   DARK PAPER TEXTURE — applied to all primary dark buttons
+   So the buttons feel like part of the same tactile surface
+   as the card fronts. Same grain quality as the cream texture,
+   just on charcoal.
+   ======================================== */
+.cv-btn-primary,
+.share-btn-primary,
+.manual-save {
+  background: url('./assets/dark-texture.png');
+  background-size: 400px 400px;
+  background-color: var(--charcoal); /* fallback */
+  position: relative;
+}
+
+.cv-btn-primary:active,
+.share-btn-primary:active,
+.manual-save:active {
+  background-color: var(--charcoal-soft);
+}
+
+/* Soft inner highlight on the top edge of dark buttons —
+   makes the texture catch the light like a real surface */
+.cv-btn-primary::before,
+.share-btn-primary::before,
+.manual-save::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    transparent 40%);
+  pointer-events: none;
+}
+
+/* Ensure button content sits above the highlight overlay */
+.cv-btn-primary > *,
+.share-btn-primary > *,
+.manual-save > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ========================================
+   READABILITY PASS — text sized up across the app for Nicole's eyes
+   on her phone. Letter-spacing slightly tightened on letterspaced
+   elements so they still fit on small screens after the size bump.
+   Form inputs stay at 16px (iOS minimum to prevent zoom-on-focus).
+   ======================================== */
+
+/* Home screen */
+.home-eyebrow      { font-size: 13px; letter-spacing: 3px; }
+.home-title        { font-size: 30px; letter-spacing: 2.5px; }
+.home-sub          { font-size: 14px; }
+.home-foot-quote   { font-size: 15px; max-width: 320px; line-height: 1.55; }
+
+/* Card detail view */
+.cv-back           { font-size: 13px; letter-spacing: 2px; }
+.cv-card-name      { font-size: 13px; letter-spacing: 2px; }
+.cv-flip-hint      { font-size: 13px; }
+.cv-btn            { font-size: 13px; letter-spacing: 2px; padding: 18px 14px; }
+
+/* Share QR sheet */
+.share-eyebrow     { font-size: 12px; letter-spacing: 2.5px; }
+.share-title       { font-size: 24px; }
+.share-helper      { font-size: 15px; max-width: 320px; line-height: 1.55; }
+.share-btn         { font-size: 13px; letter-spacing: 2px; padding: 16px; }
+
+/* Capture sheet */
+.capture-eyebrow   { font-size: 12px; letter-spacing: 2.5px; }
+.capture-title     { font-size: 24px; }
+.capture-helper    { font-size: 15px; line-height: 1.55; }
+.capture-opt-title { font-size: 14px; letter-spacing: 1.5px; }
+.capture-opt-desc  { font-size: 13px; line-height: 1.45; }
+.capture-opt-tag   { font-size: 10px; letter-spacing: 1.5px; }
+
+/* Manual entry form */
+.manual-cancel     { font-size: 13px; letter-spacing: 2px; }
+.manual-eyebrow    { font-size: 12px; letter-spacing: 2.5px; }
+.manual-title      { font-size: 24px; }
+.field-label       { font-size: 11px; letter-spacing: 1.5px; }
+.field-help        { font-size: 13px; line-height: 1.45; }
+.manual-save       { font-size: 14px; letter-spacing: 2.5px; padding: 20px; }
+/* .field-input intentionally NOT bumped — stays at 16px to prevent iOS auto-zoom */
+
+/* Scan view */
+.scan-cancel       { font-size: 13px; letter-spacing: 2px; }
+.scan-helper       { font-size: 16px; line-height: 1.55; }
+.scan-coming       { font-size: 12px; letter-spacing: 2.5px; }
+
+/* Toast confirmation */
+.toast             { font-size: 13px; letter-spacing: 2px; padding: 16px 24px; }
+
+/* ========================================
+   SCAN VIEW — live camera feed + QR viewfinder overlay
+   ======================================== */
+.scan-view {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.scan-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  background: #000;
+}
+
+.scan-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 200px, rgba(0,0,0,0.55) 400px);
+}
+
+.scan-overlay .scan-viewfinder {
+  margin-bottom: 32px;
+}
+
+.scan-overlay .scan-helper {
+  color: white;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  max-width: 280px;
+  text-align: center;
+}
+
+.scan-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgba(0,0,0,0.4), transparent);
+}
+
+/* Error state — when camera permission denied or no camera */
+.scan-view.error .scan-video,
+.scan-view.error .scan-overlay .scan-viewfinder {
+  display: none;
+}
+
+.scan-view.error {
+  background: var(--charcoal);
+}
+
+.scan-view.error .scan-overlay {
+  background: none;
+}
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- Ambient atmosphere — soft drifting light motes behind the glass -->
+  <div class="ambient-motes" aria-hidden="true">
+    <span class="mote mote-1"></span>
+    <span class="mote mote-2"></span>
+    <span class="mote mote-3"></span>
+    <span class="mote mote-4"></span>
+    <span class="mote mote-5"></span>
+    <span class="mote mote-6"></span>
+    <span class="mote mote-7"></span>
+    <span class="mote mote-8"></span>
+    <span class="mote mote-9"></span>
+    <span class="mote mote-10"></span>
+  </div>
+
+  <!-- ====== HOME ====== -->
+  <div class="view active" id="view-home">
+    <div class="home">
+      <div class="home-header">
+        <div class="home-eyebrow">Nicole Lockwood</div>
+        <div class="home-title">Cards</div>
+        <div class="home-sub">Tap a card to share or capture.</div>
+      </div>
+
+      <div class="home-grid">
+        <button class="home-card home-card-nl" data-card="nl" aria-label="Nicole Lockwood card"></button>
+        <button class="home-card home-card-la" data-card="la" aria-label="Lockwood Advisory card"></button>
+      </div>
+
+      <div class="home-footer">
+        <div class="home-foot-quote">
+          "systems change when people do"
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== CARD DETAIL ====== -->
+  <div class="view" id="view-card">
+    <div class="card-view">
+      <div class="cv-top">
+        <button class="cv-back" id="cv-back-btn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="15 6 9 12 15 18"/></svg>
+          Cards
+        </button>
+        <div class="cv-card-name" id="cv-card-name">Nicole Lockwood</div>
+        <div style="width:60px"></div>
+      </div>
+
+      <div class="cv-card-wrap">
+        <div class="cv-card" id="cv-card">
+          <div class="cv-card-face" id="cv-card-front-face">
+            <!-- populated by JS -->
+          </div>
+          <div class="cv-card-face cv-card-back" id="cv-card-back-face">
+            <!-- populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <div class="cv-flip-hint">Tap card to flip</div>
+
+      <div class="cv-actions">
+        <button class="cv-btn cv-btn-primary" id="cv-share-btn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="6" height="6" rx="1"/>
+            <rect x="15" y="3" width="6" height="6" rx="1"/>
+            <rect x="3" y="15" width="6" height="6" rx="1"/>
+            <line x1="11" y1="3" x2="13" y2="3"/>
+            <line x1="11" y1="21" x2="13" y2="21"/>
+            <line x1="11" y1="11" x2="13" y2="11"/>
+            <line x1="11" y1="13" x2="13" y2="13"/>
+            <line x1="15" y1="11" x2="21" y2="11"/>
+            <line x1="15" y1="13" x2="21" y2="13"/>
+            <line x1="15" y1="15" x2="15" y2="21"/>
+            <line x1="17" y1="15" x2="17" y2="17"/>
+            <line x1="19" y1="19" x2="21" y2="19"/>
+          </svg>
+          Show QR
+        </button>
+        <button class="cv-btn cv-btn-secondary" id="cv-capture-btn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24">
+            <path d="M7 4 H5 a2 2 0 0 0 -2 2 V8"/>
+            <path d="M17 4 H19 a2 2 0 0 1 2 2 V8"/>
+            <path d="M7 20 H5 a2 2 0 0 1 -2 -2 V16"/>
+            <path d="M17 20 H19 a2 2 0 0 0 2 -2 V16"/>
+            <circle cx="12" cy="12" r="3.5"/>
+          </svg>
+          Capture
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== SHARE QR SHEET ====== -->
+  <div class="view view-sheet" id="view-share">
+    <div class="sheet-backdrop" data-dismiss="share"></div>
+    <div class="sheet-body">
+      <div class="sheet-handle"></div>
+      <div class="share-sheet-content">
+        <div class="share-eyebrow">Share Card</div>
+        <div class="share-title" id="share-card-name">Nicole Lockwood</div>
+
+        <div class="qr-frame">
+          <div id="qr-canvas"></div>
+        </div>
+
+        <div class="share-actions">
+          <button class="share-btn share-btn-primary" id="share-download-btn">
+            <svg class="icon icon-sm" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Download Contact Card
+          </button>
+          <button class="share-btn share-btn-secondary" data-dismiss="share">
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== CAPTURE SHEET ====== -->
+  <div class="view view-sheet" id="view-capture">
+    <div class="sheet-backdrop" data-dismiss="capture"></div>
+    <div class="sheet-body">
+      <div class="sheet-handle"></div>
+      <div class="capture-eyebrow">Capture</div>
+      <div class="capture-title">Add a Contact</div>
+      <div class="capture-helper">Choose how you'd like to capture them.</div>
+
+      <div class="capture-list">
+        <button class="capture-opt" id="cap-scan-qr">
+          <div class="capture-opt-icon">
+            <svg class="icon" viewBox="0 0 24 24">
+              <path d="M7 3 H5 a2 2 0 0 0 -2 2 V7"/>
+              <path d="M17 3 H19 a2 2 0 0 1 2 2 V7"/>
+              <path d="M7 21 H5 a2 2 0 0 1 -2 -2 V17"/>
+              <path d="M17 21 H19 a2 2 0 0 0 2 -2 V17"/>
+              <rect x="8" y="8" width="8" height="8" rx="0.5"/>
+            </svg>
+          </div>
+          <div class="capture-opt-body">
+            <div class="capture-opt-title">Scan their QR</div>
+            <div class="capture-opt-desc">If they have a digital card</div>
+          </div>
+        </button>
+
+        <button class="capture-opt" disabled>
+          <div class="capture-opt-icon">
+            <svg class="icon" viewBox="0 0 24 24">
+              <path d="M7 3 H5 a2 2 0 0 0 -2 2 V7"/>
+              <path d="M17 3 H19 a2 2 0 0 1 2 2 V7"/>
+              <path d="M7 21 H5 a2 2 0 0 1 -2 -2 V17"/>
+              <path d="M17 21 H19 a2 2 0 0 0 2 -2 V17"/>
+              <rect x="7" y="9" width="10" height="6" rx="1"/>
+              <line x1="9" y1="11" x2="15" y2="11"/>
+              <line x1="9" y1="13" x2="13" y2="13"/>
+            </svg>
+          </div>
+          <div class="capture-opt-body">
+            <div class="capture-opt-title">Scan their card</div>
+            <div class="capture-opt-desc">Photograph a printed card</div>
+          </div>
+          <div class="capture-opt-tag">Soon</div>
+        </button>
+
+        <button class="capture-opt" id="cap-manual">
+          <div class="capture-opt-icon">
+            <svg class="icon" viewBox="0 0 24 24">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5 a 2.121 2.121 0 0 1 3 3 L7 19l-4 1 1-4 12.5-12.5z"/>
+            </svg>
+          </div>
+          <div class="capture-opt-body">
+            <div class="capture-opt-title">Enter manually</div>
+            <div class="capture-opt-desc">Type their details by hand</div>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== MANUAL ENTRY ====== -->
+  <div class="view" id="view-manual">
+    <div class="manual-view">
+      <div class="manual-top">
+        <button class="manual-cancel" id="manual-cancel">Cancel</button>
+        <div style="width:60px"></div>
+      </div>
+
+      <div class="manual-header">
+        <div class="manual-eyebrow">New Contact</div>
+        <div class="manual-title">Their Details</div>
+      </div>
+
+      <form class="manual-form" id="manual-form" autocomplete="off">
+        <div class="field">
+          <label class="field-label" for="m-name">Name</label>
+          <input class="field-input" type="text" id="m-name" placeholder="Jane Doe" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="m-role">Role / Title</label>
+          <input class="field-input" type="text" id="m-role" placeholder="Director of Strategy" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="m-company">Organisation</label>
+          <input class="field-input" type="text" id="m-company" placeholder="Firm Name" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="m-phone">Phone</label>
+          <input class="field-input" type="tel" id="m-phone" placeholder="+65 9123 4567" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="m-email">Email</label>
+          <input class="field-input" type="email" id="m-email" placeholder="name@firm.com" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="m-where">Where did we meet?</label>
+          <input class="field-input" type="text" id="m-where" placeholder="Singapore · 16 May 2026" autocomplete="off">
+          <div class="field-help">A quiet relationship-memory note. Saves to their contact card.</div>
+        </div>
+
+        <button type="submit" class="manual-save" id="manual-save">Save to Contacts</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====== SCAN VIEW ====== -->
+  <div class="view" id="view-scan">
+    <div class="scan-view">
+      <div class="scan-top">
+        <button class="scan-cancel" id="scan-cancel">Cancel</button>
+        <div style="font-family:var(--font-display); font-size:13px; letter-spacing:2.5px; text-transform:uppercase; color:rgba(255,255,255,0.85);">Scan QR</div>
+        <div style="width:70px"></div>
+      </div>
+
+      <!-- Camera feed (covers stage) -->
+      <video id="scan-video" class="scan-video" playsinline muted autoplay></video>
+
+      <!-- Viewfinder overlay -->
+      <div class="scan-overlay">
+        <div class="scan-viewfinder">
+          <span class="c1"></span>
+          <span class="c2"></span>
+        </div>
+        <div class="scan-helper" id="scan-helper">
+          Hold their QR code inside the frame.
+        </div>
+      </div>
+
+      <!-- Hidden canvas for QR processing -->
+      <canvas id="scan-canvas" style="display:none"></canvas>
+    </div>
+  </div>
+
+  <!-- ====== TOAST ====== -->
+  <div class="toast" id="toast">Saved</div>
+
+</div>
+
+<script>
+/* ===========================================================
+   NICOLE'S CARD APP · v1
+   =========================================================== */
+
+/* ---------- CARD DATA ---------- */
+const CARDS = {
+  nl: {
+    id: 'nl',
+    name: 'Nicole Lockwood',
+    role: 'Systems Transition Broker',
+    org: '',
+    oneLiner: 'systems change when people do',
+    quote: 'The right conversations between the right people at the right time can unlock years of progress.',
+    phone: '+61401655686',
+    phoneDisplay: '+61 401 655 686',
+    email: 'nicole@lockwoodadvisory.com.au',
+    website: 'https://nicolelockwood.earth',
+    websiteDisplay: 'nicolelockwood.earth',
+    linkedin: 'https://linkedin.com/in/lockwoodadvisory',
+    linkedinDisplay: 'linkedin.com/in/lockwoodadvisory',
+    visual: 'nl',
+    frontImg: './assets/nl-front.png',
+    backImg: './assets/nl-back.png',
+  },
+  la: {
+    id: 'la',
+    name: 'Nicole Lockwood',
+    role: 'Systems Transition Broker',
+    org: 'Lockwood Advisory',
+    oneLiner: 'systems change when people do',
+    quote: 'The future of our planet depends on how we lead together.',
+    keywords: 'Innovation · Resilience · Planetary Catalyst',
+    phone: '+61401655686',
+    phoneDisplay: '+61 401 655 686',
+    email: 'nicole@lockwoodadvisory.com.au',
+    website: 'https://nicolelockwood.earth',
+    websiteDisplay: 'nicolelockwood.earth',
+    linkedin: 'https://linkedin.com/in/lockwoodadvisory',
+    linkedinDisplay: 'linkedin.com/in/lockwoodadvisory',
+    visual: 'la',
+    frontImg: './assets/la-front.png',
+    backImg: './assets/la-back.png',
+  },
+};
+
+let currentCardId = null;
+
+/* ---------- VIEW MANAGEMENT ---------- */
+const views = ['home', 'card', 'share', 'capture', 'manual', 'scan'];
+let viewStack = ['home'];
+
+function showView(name) {
+  views.forEach(v => {
+    const el = document.getElementById('view-' + v);
+    if (el) el.classList.toggle('active', v === name);
+  });
+}
+
+function pushView(name) {
+  viewStack.push(name);
+  showView(name);
+}
+
+function popView() {
+  if (viewStack.length > 1) {
+    viewStack.pop();
+    showView(viewStack[viewStack.length - 1]);
+  }
+}
+
+function dismissSheet(name) {
+  // sheets sit on top, popping returns to the underlying view
+  if (viewStack[viewStack.length - 1] === name) {
+    popView();
+  }
+}
+
+/* ---------- ICON HELPERS for card back contact rows ---------- */
+const ICONS = {
+  phone: '<svg class="icon" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+  email: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>',
+  globe: '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+  linkedin: '<svg class="icon" viewBox="0 0 24 24"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>',
+};
+
+/* ---------- RENDER CARD FACES ---------- */
+function renderCard(cardId) {
+  const card = CARDS[cardId];
+  const frontEl = document.getElementById('cv-card-front-face');
+  const backEl = document.getElementById('cv-card-back-face');
+
+  // FRONT — the actual final printed card design
+  frontEl.className = 'cv-card-face';
+  frontEl.innerHTML = `<img class="cv-card-img" src="${card.frontImg}" alt="${card.name} card front">`;
+
+  // BACK — the actual final printed card design
+  backEl.className = 'cv-card-face cv-card-back';
+  backEl.innerHTML = `<img class="cv-card-img" src="${card.backImg}" alt="${card.name} card back">`;
+
+  document.getElementById('cv-card-name').textContent = card.org || card.name;
+}
+
+/* ---------- vCARD GENERATION ---------- */
+function buildVCard(card) {
+  const lines = [
+    'BEGIN:VCARD',
+    'VERSION:3.0',
+    `FN:${card.name}`,
+    `N:Lockwood;Nicole;;;`,
+    card.role ? `TITLE:${card.role}` : '',
+    card.org ? `ORG:${card.org}` : '',
+    `TEL;TYPE=CELL,VOICE:${card.phone}`,
+    `EMAIL;TYPE=INTERNET:${card.email}`,
+    card.website ? `URL:${card.website}` : '',
+    card.linkedin ? `URL;TYPE=LinkedIn:${card.linkedin}` : '',
+    'END:VCARD',
+  ].filter(Boolean);
+  return lines.join('\r\n');
+}
+
+function downloadVCard(card) {
+  const text = buildVCard(card);
+  const blob = new Blob([text], { type: 'text/vcard' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${card.name.replace(/\s+/g, '_')}.vcf`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ---------- QR GENERATION ---------- */
+let qrInstance = null;
+function renderQR(card) {
+  const container = document.getElementById('qr-canvas');
+  if (!container) return;
+  container.innerHTML = '';
+  const vcard = buildVCard(card);
+  qrInstance = new QRCode(container, {
+    text: vcard,
+    width: 240,
+    height: 240,
+    colorDark: '#1F2128',
+    colorLight: '#FFFFFF',
+    correctLevel: QRCode.CorrectLevel.M,
+  });
+}
+
+/* ---------- TOAST ---------- */
+function toast(message) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = message;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* ---------- WIRE UP EVENTS ---------- */
+document.addEventListener('DOMContentLoaded', () => {
+
+  // Home: tap card to open
+  document.querySelectorAll('[data-card]').forEach(el => {
+    el.addEventListener('click', () => {
+      const id = el.getAttribute('data-card');
+      currentCardId = id;
+      renderCard(id);
+      pushView('card');
+    });
+  });
+
+  // Card detail: back button
+  const backBtn = document.getElementById('cv-back-btn');
+  if (backBtn) {
+    backBtn.addEventListener('click', () => {
+      const cardEl = document.getElementById('cv-card');
+      if (cardEl) cardEl.classList.remove('flipped');
+      popView();
+    });
+  }
+
+  // Card detail: tap card to flip
+  const cardEl = document.getElementById('cv-card');
+  if (cardEl) {
+    cardEl.addEventListener('click', (e) => {
+      e.currentTarget.classList.toggle('flipped');
+    });
+  }
+
+  // Card detail: Show QR
+  const shareBtn = document.getElementById('cv-share-btn');
+  if (shareBtn) {
+    shareBtn.addEventListener('click', () => {
+      const card = CARDS[currentCardId];
+      const nameEl = document.getElementById('share-card-name');
+      if (nameEl) nameEl.textContent = card.org || card.name;
+      renderQR(card);
+      pushView('share');
+    });
+  }
+
+  // Card detail: Capture
+  const captureBtn = document.getElementById('cv-capture-btn');
+  if (captureBtn) {
+    captureBtn.addEventListener('click', () => pushView('capture'));
+  }
+
+  // Share sheet: download vCard
+  const downloadBtn = document.getElementById('share-download-btn');
+  if (downloadBtn) {
+    downloadBtn.addEventListener('click', () => {
+      const card = CARDS[currentCardId];
+      downloadVCard(card);
+      toast('Contact downloaded');
+    });
+  }
+
+  // Share sheet: dismiss
+  document.querySelectorAll('[data-dismiss="share"]').forEach(el => {
+    el.addEventListener('click', () => dismissSheet('share'));
+  });
+
+  // Capture sheet: dismiss
+  document.querySelectorAll('[data-dismiss="capture"]').forEach(el => {
+    el.addEventListener('click', () => dismissSheet('capture'));
+  });
+
+  // Capture: Scan QR — open scan view + start camera
+  const scanQRBtn = document.getElementById('cap-scan-qr');
+  if (scanQRBtn) {
+    scanQRBtn.addEventListener('click', () => {
+      dismissSheet('capture');
+      setTimeout(() => {
+        pushView('scan');
+        startScanner();
+      }, 220);
+    });
+  }
+
+  // Capture: Manual entry
+  const manualBtn = document.getElementById('cap-manual');
+  if (manualBtn) {
+    manualBtn.addEventListener('click', () => {
+      dismissSheet('capture');
+      setTimeout(() => pushView('manual'), 220);
+    });
+  }
+
+  // Manual: cancel
+  const manualCancel = document.getElementById('manual-cancel');
+  if (manualCancel) {
+    manualCancel.addEventListener('click', () => {
+      const form = document.getElementById('manual-form');
+      if (form) form.reset();
+      popView();
+    });
+  }
+
+  // Manual: submit — save captured contact as vCard
+  const manualForm = document.getElementById('manual-form');
+  if (manualForm) {
+    manualForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nameField = document.getElementById('m-name');
+      const name = nameField.value.trim();
+      if (!name) { nameField.focus(); return; }
+      const role = document.getElementById('m-role').value.trim();
+      const company = document.getElementById('m-company').value.trim();
+      const phone = document.getElementById('m-phone').value.trim();
+      const email = document.getElementById('m-email').value.trim();
+      const where = document.getElementById('m-where').value.trim();
+
+      const lines = [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        `FN:${name}`,
+        role ? `TITLE:${role}` : '',
+        company ? `ORG:${company}` : '',
+        phone ? `TEL;TYPE=CELL,VOICE:${phone.replace(/\s+/g,'')}` : '',
+        email ? `EMAIL;TYPE=INTERNET:${email}` : '',
+        where ? `NOTE:Met ${where}` : '',
+        'END:VCARD',
+      ].filter(Boolean);
+
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/vcard' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${name.replace(/\s+/g, '_')}.vcf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      toast('Contact saved');
+      manualForm.reset();
+      setTimeout(() => popView(), 600);
+    });
+  }
+
+  // Scan view: cancel — stop camera, go back
+  const scanCancelBtn = document.getElementById('scan-cancel');
+  if (scanCancelBtn) {
+    scanCancelBtn.addEventListener('click', () => {
+      stopScanner();
+      popView();
+    });
+  }
+
+});
+
+
+/* ===========================================================
+   QR SCANNER — live camera capture + jsQR decoding
+   Uses rear camera when available. Handles iOS Safari quirks
+   (playsinline, muted, user gesture). Surfaces clear error
+   messages when permission is denied or no camera is found.
+   =========================================================== */
+let scanStream = null;
+let scanAnimationId = null;
+
+function startScanner() {
+  const video = document.getElementById('scan-video');
+  const canvas = document.getElementById('scan-canvas');
+  const helper = document.getElementById('scan-helper');
+  const scanView = document.querySelector('.scan-view');
+  if (!video || !canvas || !helper || !scanView) return;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  scanView.classList.remove('error');
+  helper.textContent = 'Hold their QR code inside the frame.';
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showScanError('Camera not supported on this browser. Open in Safari or Chrome.');
+    return;
+  }
+
+  navigator.mediaDevices.getUserMedia({
+    video: {
+      facingMode: { ideal: 'environment' },
+      width: { ideal: 1280 },
+      height: { ideal: 720 }
+    },
+    audio: false
+  }).then(stream => {
+    scanStream = stream;
+    video.srcObject = stream;
+    video.setAttribute('playsinline', true);
+    video.play().then(() => {
+      requestAnimationFrame(() => scanLoop(video, canvas, ctx));
+    }).catch(err => {
+      console.error('Video play failed:', err);
+      showScanError('Could not start camera feed. Try closing and reopening.');
+    });
+  }).catch(err => {
+    console.error('Camera access error:', err);
+    if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+      showScanError('Camera permission denied. Open phone Settings → Safari → Camera to enable.');
+    } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+      showScanError('No camera found on this device.');
+    } else if (err.name === 'NotReadableError') {
+      showScanError('Camera is busy. Close other camera apps and try again.');
+    } else {
+      showScanError('Could not access camera. ' + (err.message || ''));
+    }
+  });
+}
+
+function scanLoop(video, canvas, ctx) {
+  if (!scanStream) return;
+
+  if (video.readyState === video.HAVE_ENOUGH_DATA && typeof jsQR !== 'undefined') {
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    try {
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height, {
+        inversionAttempts: 'dontInvert'
+      });
+
+      if (code && code.data) {
+        onQRDetected(code.data);
+        return;
+      }
+    } catch (err) {
+      console.warn('Scan frame failed:', err);
+    }
+  }
+
+  scanAnimationId = requestAnimationFrame(() => scanLoop(video, canvas, ctx));
+}
+
+function stopScanner() {
+  if (scanStream) {
+    scanStream.getTracks().forEach(track => track.stop());
+    scanStream = null;
+  }
+  if (scanAnimationId) {
+    cancelAnimationFrame(scanAnimationId);
+    scanAnimationId = null;
+  }
+  const video = document.getElementById('scan-video');
+  if (video) video.srcObject = null;
+}
+
+function showScanError(message) {
+  const helper = document.getElementById('scan-helper');
+  const scanView = document.querySelector('.scan-view');
+  if (!helper || !scanView) return;
+  scanView.classList.add('error');
+  helper.textContent = message;
+}
+
+function onQRDetected(data) {
+  stopScanner();
+  const contact = parseQRData(data);
+
+  // Bridge to manual form — Nicole reviews, adds where-met, taps Save
+  // (preview/edit/confirm pattern, never silent capture)
+  setTimeout(() => {
+    popView();
+    setTimeout(() => {
+      pushView('manual');
+      prefillManualForm(contact);
+      toast('Contact captured · review & save');
+    }, 250);
+  }, 120);
+}
+
+/* ===========================================================
+   vCARD PARSING
+   Supports vCard 3.0 (built-in phone sharing), MeCard
+   (alternative QR contact format), URLs, and plain text.
+   =========================================================== */
+function parseQRData(data) {
+  const result = { name: '', role: '', company: '', phone: '', email: '', raw: data };
+
+  if (data.includes('BEGIN:VCARD')) {
+    const lines = data.split(/\r?\n/);
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (/^FN[;:]/i.test(trimmed)) {
+        result.name = trimmed.split(':').slice(1).join(':').trim();
+      } else if (/^TITLE[;:]/i.test(trimmed)) {
+        result.role = trimmed.split(':').slice(1).join(':').trim();
+      } else if (/^ORG[;:]/i.test(trimmed)) {
+        result.company = trimmed.split(':').slice(1).join(':').trim().split(';')[0];
+      } else if (/^TEL[;:]/i.test(trimmed) && !result.phone) {
+        result.phone = trimmed.split(':').slice(1).join(':').trim();
+      } else if (/^EMAIL[;:]/i.test(trimmed) && !result.email) {
+        result.email = trimmed.split(':').slice(1).join(':').trim();
+      }
+    }
+  } else if (data.startsWith('MECARD:')) {
+    const fields = data.substring(7).split(';');
+    for (const field of fields) {
+      if (field.startsWith('N:')) result.name = field.substring(2).replace(/,/g, ' ').trim();
+      else if (field.startsWith('TEL:')) result.phone = field.substring(4).trim();
+      else if (field.startsWith('EMAIL:')) result.email = field.substring(6).trim();
+      else if (field.startsWith('ORG:')) result.company = field.substring(4).trim();
+    }
+  } else if (/^https?:\/\//i.test(data)) {
+    result.name = data;
+  } else {
+    result.name = data;
+  }
+
+  return result;
+}
+
+function prefillManualForm(contact) {
+  const nameEl = document.getElementById('m-name');
+  const roleEl = document.getElementById('m-role');
+  const companyEl = document.getElementById('m-company');
+  const phoneEl = document.getElementById('m-phone');
+  const emailEl = document.getElementById('m-email');
+  if (nameEl) nameEl.value = contact.name || '';
+  if (roleEl) roleEl.value = contact.role || '';
+  if (companyEl) companyEl.value = contact.company || '';
+  if (phoneEl) phoneEl.value = contact.phone || '';
+  if (emailEl) emailEl.value = contact.email || '';
+  // Leave 'm-where' empty — Nicole fills the where-met note herself
+  setTimeout(() => {
+    const whereField = document.getElementById('m-where');
+    if (whereField) whereField.focus();
+  }, 400);
+}
+</script>
+
+</body>
+</html>
